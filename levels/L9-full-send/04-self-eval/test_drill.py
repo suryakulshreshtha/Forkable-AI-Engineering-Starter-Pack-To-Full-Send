@@ -62,6 +62,6 @@ def test_markdown_table(m):
     text = m.to_markdown(m.evaluate(ask, GOLDEN))
     lines = text.splitlines()
     assert "2 / 4" in lines[0]
-    table = [l for l in lines if l.startswith("|")]
+    table = [line for line in lines if line.startswith("|")]
     assert len(table) == 2 + 4, "a header, a separator and one row per case"
     assert "should have refused" in text and "no citation from LICENSE.md" in text

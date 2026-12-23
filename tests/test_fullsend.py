@@ -210,7 +210,7 @@ class CliCase(TempCase):
         env = dict(self.env, **(extra_env or {}))
         return subprocess.run([sys.executable, str((cwd or self.repo) / "fullsend.py"), *args],
                               cwd=cwd or self.repo, env=env, capture_output=True, text=True,
-                              encoding="utf-8", timeout=timeout)
+                              encoding="utf-8", timeout=timeout, check=False)
 
     def drill_path(self, slug="01-double", repo=None):
         return (repo or self.repo) / "levels" / "L1-basics" / slug / "drill.py"
@@ -455,7 +455,7 @@ class WatchTests(CliCase):
 @unittest.skipUnless(shutil.which("git"), "git is not installed")
 class SyncTests(CliCase):
     def git(self, *args, cwd):
-        done = subprocess.run(["git", *args], cwd=cwd, env=self.env, capture_output=True, text=True, encoding="utf-8")
+        done = subprocess.run(["git", *args], cwd=cwd, env=self.env, capture_output=True, text=True, encoding="utf-8", check=False)
         self.assertEqual(done.returncode, 0, f"git {' '.join(args)}: {done.stderr}")
         return done.stdout.strip()
 
@@ -549,7 +549,7 @@ class CapstoneAppTests(unittest.TestCase):
         if encoding:
             env["PYTHONIOENCODING"] = encoding
         return subprocess.run([sys.executable, str(ROOT / "levels" / "L9-full-send" / "app.py"), "--reference", *args],
-                              cwd=ROOT, env=env, capture_output=True, timeout=120)
+                              cwd=ROOT, env=env, capture_output=True, timeout=120, check=False)
 
     def test_the_golden_set_passes_with_the_reference_implementation(self):
         done = self.run_app("--eval", "--min-score", "1.0")

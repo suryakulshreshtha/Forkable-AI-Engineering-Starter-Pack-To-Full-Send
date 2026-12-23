@@ -41,7 +41,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -178,7 +178,7 @@ def parse_docstring(source: str, where: Path):
     try:
         doc = ast.get_docstring(ast.parse(source), clean=True)
     except SyntaxError as exc:
-        raise SystemExit(f"{rel(where)}: syntax error: {exc}")
+        raise SystemExit(f"{rel(where)}: syntax error: {exc}") from None
     if not doc:
         raise SystemExit(f"{rel(where)}: reference.py needs a module docstring")
     lines = doc.splitlines()
@@ -504,10 +504,8 @@ def _stop(proc) -> None:
             proc.kill()
     except OSError:
         pass
-    try:
+    with suppress(subprocess.TimeoutExpired):
         proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        pass
 
 
 def _read_events(path: Path, offset: int):
@@ -523,10 +521,8 @@ def _read_events(path: Path, offset: int):
         return [], offset
     events = []
     for line in data[: end + 1].splitlines():
-        try:
+        with suppress(ValueError):
             events.append(json.loads(line.decode("utf-8")))
-        except ValueError:
-            pass
     return events, offset + end + 1
 
 
@@ -558,11 +554,13 @@ def judge_isolated(drill: Drill, target: Path, timeout: float | None = None, sho
                 popen_kwargs["start_new_session"] = True
             err_fh = None
             if not show_output:  # learners' print() calls only show up in `check`
-                err_fh = open(errlog, "wb")
+                err_fh = open(errlog, "wb")  # noqa: SIM115 - closed in the finally below
                 popen_kwargs.update(stdout=subprocess.DEVNULL, stderr=err_fh)
             state = {"current": None, "last": time.monotonic(), "note": ""}
 
-            def absorb(events):
+            # state is bound as a default so this attempt's absorb() can only ever
+            # update this attempt's state, never a later loop iteration's.
+            def absorb(events, state=state):
                 nonlocal names
                 for ev in events:
                     state["last"] = time.monotonic()
@@ -578,8 +576,10 @@ def judge_isolated(drill: Drill, target: Path, timeout: float | None = None, sho
                         state["note"] = ev.get("detail", "")
 
             killed = False
-            proc = subprocess.Popen(cmd, **popen_kwargs)
+            proc = None
             try:
+                # Inside the try, so a failed start still closes err_fh below.
+                proc = subprocess.Popen(cmd, **popen_kwargs)
                 offset = 0
                 while True:
                     finished = proc.poll() is not None
@@ -595,7 +595,7 @@ def judge_isolated(drill: Drill, target: Path, timeout: float | None = None, sho
                         break
                     time.sleep(0.02)
             finally:
-                if proc.poll() is None:
+                if proc is not None and proc.poll() is None:
                     _stop(proc)
                 if err_fh is not None:
                     err_fh.close()
@@ -780,7 +780,7 @@ def cmd_hint(args) -> int:
         try:
             n = int(which)
         except ValueError:
-            raise SystemExit("hint number must be an integer or 'all'")
+            raise SystemExit("hint number must be an integer or 'all'") from None
         if not 1 <= n <= len(d.hints):
             raise SystemExit(f"{d.key} has hints 1 to {len(d.hints)}")
         picks = [(n, d.hints[n - 1])]
@@ -998,7 +998,7 @@ def cmd_watch(args) -> int:
 
 def _git(git: str, *cmd) -> str:
     try:
-        done = subprocess.run([git, *cmd], cwd=ROOT, capture_output=True, text=True, timeout=20)
+        done = subprocess.run([git, *cmd], cwd=ROOT, capture_output=True, text=True, timeout=20, check=False)
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip()
@@ -1008,7 +1008,7 @@ def _git_run(git: str, *cmd, timeout: int = 120):
     """Run git in the repository and return (exit code, stdout, stderr)."""
     try:
         done = subprocess.run([git, *cmd], cwd=ROOT, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout)
+                              encoding="utf-8", errors="replace", timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, "", str(exc)
     return done.returncode, done.stdout.strip(), done.stderr.strip()

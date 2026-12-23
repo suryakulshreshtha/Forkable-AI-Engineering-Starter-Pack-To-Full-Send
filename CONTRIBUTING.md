@@ -85,6 +85,13 @@ python -m unittest discover -s tests -v
 
 Run them whenever you touch `fullsend.py` or `levels/L9-full-send/app.py`. CI also runs the capstone evaluation as a gate (`app.py --eval --reference --min-score 1.0`), so a change to any Markdown file that makes PocketRAG answer worse fails the build. Fix the wording, or change `golden.json` on purpose, rather than lowering the bar to silence it.
 
+CI also lints the runner, the kit and the reference solutions with ruff (your `drill.py` files are excluded). The linter is the one development tool this repo uses, so it lives in `requirements-dev.txt`; the drills still need nothing installed. To run the same check before you push:
+
+```bash
+python -m pip install -r requirements-dev.txt
+ruff check .
+```
+
 ## Opening a pull request from your fork
 
 Your fork holds your own `drill.py` answers, and those must never reach upstream (a CI check enforces this). Make each pull request from a fresh branch based on upstream:

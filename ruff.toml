@@ -1,0 +1,17 @@
+# Lint settings for the runner, the kit and the reference solutions.
+# CI runs `ruff check .` with the ruff version pinned in requirements-dev.txt.
+target-version = "py39"  # the oldest Python the kit supports (the oldest-python CI job)
+
+# Your drill.py files are your work in progress: the lint gate never judges them.
+extend-exclude = ["**/drill.py"]
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = [
+  "E501",    # long lines: some explanations and test tables read better unwrapped
+  "SIM905",  # a word list split from one string reads better than sixty quoted words
+]
+
+[lint.per-file-ignores]
+# Judges define small math functions inline, where a one-line lambda reads best.
+"levels/**/test_drill.py" = ["E731"]

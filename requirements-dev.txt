@@ -1,0 +1,4 @@
+# Not needed to do the drills: the kit itself uses only the Python standard library.
+# CI installs this to lint the runner, the kit and the reference solutions.
+# Dependabot keeps the pin current.
+ruff==0.17.8
